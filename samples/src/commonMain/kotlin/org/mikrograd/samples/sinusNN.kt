@@ -1,55 +1,38 @@
 package org.mikrograd.samples
 
-/*
-import org.mikrograd.diff.Value
+import org.mikrograd.diff.*
 import kotlin.math.PI
 import kotlin.math.sin
 
-fun train(sine: MLP) {
+private fun trainSine(model: MLP, epochs: Int = 100, lr: Double = 0.1) {
+    val X: List<Double> = List(100) { index -> index.toDouble() / (100 - 1) * (PI / 2) }
+    val y: List<Value> = X.mapIndexed { idx, x -> Value(sin(x), label = "y$idx") }
 
-    //val X = listOf(0.0, PI / 2, PI)
-    val X = List(100) { index ->
-        (index / (100 - 1).toFloat()) * (PI / 2)
-    }
-
-    val y = X.mapIndexed { index, value -> Value(sin(value)).also { it.label = "y$index" } }
-
-
-
-    (1..100).forEach {
+    repeat(epochs) {
         // forward propagation
-        val ypred: List<List<Value>> = X.mapIndexed { index, x ->
-            sine.invoke(listOf(x))//.also { it[0].label = "y_pred$index" }
-        }
-        // calculate loss
-        val loss: Value = y.zip(ypred) { ygt, yout -> (ygt - yout[0]).pow(2.0) }.reduce { acc, v -> acc + v }
-        // reset gradients
-        sine.parameters().forEach { param ->
-            param.grad = 0.0
-        }
-        // calc gradients in backpropagation
+        val ypred: List<Value> = X.map { x -> model(listOf(x)).first() }
+
+        // MSE loss
+        val loss: Value = y.zip(ypred) { ygt, yout -> (ygt - yout).pow(2.0) }
+            .fold(Value(0.0)) { acc, v -> acc + v } / X.size
+
+        model.zeroGrad()
         loss.backward()
 
-        // update weights and biases with a learning rate
-        sine.parameters().forEach { param ->
-            param.data += -0.1 * param.grad
-        }
+        // SGD step
+        model.parameters().forEach { p -> p.data += -lr * p.grad }
 
-        println(loss.data)
+        if (it % 10 == 0) println("epoch=$it loss=${loss.data}")
     }
 }
 
-fun MLP.nsin(d: Double) = invoke(listOf(d))[0].data
-
+private fun MLP.nsin(d: Double) = invoke(listOf(d))[0].data
 
 fun main() {
-    val sine = MLP(1, listOf(16, 16, 1))
-
-    println(sine.nsin(PI / 2))
-    train(sine)
-    println(sine.nsin(PI / 2))
+    val model = MLP(1, listOf(16, 16, 1))
+    println("before: sin(pi/2)~=${model.nsin(PI / 2)}")
+    trainSine(model)
+    println("after: sin(pi/2)~=${model.nsin(PI / 2)}")
 }
-
- */
 
 

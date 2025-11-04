@@ -2,7 +2,6 @@ package org.mikrograd.diff
 
 import kotlin.random.Random
 
-/*
 open class Module {
     fun zeroGrad() {
         parameters().forEach { it.grad = 0.0 }
@@ -16,7 +15,7 @@ class Neuron(nin: Int, private val nonlin: Boolean = true, private val label: St
     private val b: Value = Value(Random.nextDouble(-1.0, 1.0), label = "${label}_b")
 
     operator fun invoke(x: List<Value>): Value {
-        val act = w.zip(x) { xi, wi ->
+        val act = w.zip(x) { wi, xi ->
             wi * xi
         }
         var sum = act[0]
@@ -26,10 +25,10 @@ class Neuron(nin: Int, private val nonlin: Boolean = true, private val label: St
 
         val weighted = sum + b
 
-        if (nonlin) {
-            return weighted.relu()
+        return if (nonlin) {
+            weighted.relu()
         } else {
-            return weighted
+            weighted
         }
     }
 
@@ -45,8 +44,8 @@ class Layer(nin: Int, nout: Int, private val nonlin: Boolean = true, label: Stri
     private val neurons: List<Neuron> = List(nout) { Neuron(nin, nonlin, "${label}_N$it") }
 
     operator fun invoke(x: List<Value>): List<Value> {
-        val neurons: List<Value> = neurons.map { it(x) }
-        return neurons
+        val outputs: List<Value> = neurons.map { it(x) }
+        return outputs
     }
 
     override fun parameters(): List<Value> = neurons.flatMap { it.parameters() }
@@ -57,7 +56,7 @@ class Layer(nin: Int, nout: Int, private val nonlin: Boolean = true, label: Stri
 class MLP(nin: Int, nouts: List<Int>) : Module() {
     val sz = listOf(nin) + nouts
 
-    private val layers: List<Layer> = nouts.indices.mapIndexed { index, v ->
+    private val layers: List<Layer> = nouts.indices.map { index ->
         if (index < nouts.size - 1) {
             Layer(
                 nin = sz[index],
@@ -87,5 +86,3 @@ class MLP(nin: Int, nouts: List<Int>) : Module() {
 
     override fun toString(): String = "MLP of [${layers.joinToString()}]"
 }
-
- */
