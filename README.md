@@ -23,9 +23,6 @@ A Kotlin multiplatform automatic differentiation library inspired by [micrograd]
 
 
 ```kotlin
-import org.mikrograd.diff.BackpropNode
-import org.mikrograd.diff.div
-import org.mikrograd.diff.plus
 
 typealias Value = BackpropNode
 
@@ -44,8 +41,7 @@ g += 10.0 / f
 println("$g")  // prints 24.7041, the outcome of this forward pass
 g.backward()
 println("${a.grad}") // prints 138.8338, i.e. the numerical value of dg/da
-println("${b.grad}") // prints 645.5773, i.e. the numerical value of dg/db```
-
+println("${b.grad}") // prints 645.5773, i.e. the numerical value of dg/db
 ```
 
 ### Compile-Time Optimized Inference and Training
@@ -103,6 +99,44 @@ dependencies {
 - **Core Module**: See [miKrograd/README.md](miKrograd/README.md) for detailed API documentation
 - **KSP Processor**: See [miKrograd-processor/README.md](miKrograd-processor/README.md) for code generation details
 - **Examples**: Check the [samples](samples/) directory for working examples
+
+## Export to StableHLO (MLIR)
+
+miKrograd can export scalar compute graphs to StableHLO textual MLIR. This is useful for interoperability, inspection, and downstream compilation.
+
+Minimal example (adds two scalar inputs):
+
+```kotlin
+val a = ForwardPassNode(1.0).apply { role = NodeRole.INPUT; label = "a" }
+val b = ForwardPassNode(2.0).apply { role = NodeRole.INPUT; label = "b" }
+val c = a + b
+
+val mlir = StableHloExporter.export(
+    outputs = listOf(c as AutoDiffNode),
+    inputs = listOf(a, b),
+    elementType = StableHloExporter.ElementType.f64, // or f32
+    paramsAsArgs = true,
+    functionName = "forward"
+)
+println(mlir)
+```
+
+Expected StableHLO (normalized; SSA temp names may differ):
+
+```mlir
+module {
+  func.func @forward(%arg0: tensor<f64>, %arg1: tensor<f64>) -> (tensor<f64>) {
+    %tmp = stablehlo.add %arg0, %arg1 : tensor<f64>
+    func.return %tmp : (tensor<f64>)
+  }
+}
+```
+
+Notes:
+- SSA names like `%n123` in actual output are implementation details; here shown as `%tmp` for clarity.
+- Set `elementType` to `f32` for single-precision floats.
+- When `paramsAsArgs = false`, leaf parameters/inputs not passed explicitly are emitted as `stablehlo.constant` with their current values.
+- You can also export from an existing subgraph by passing `allNodes`, `inputs` (ids), and `outputs` (ids): see `StableHloExporter.export(allNodes, inputs, outputs, ...)`.
 
 ## Project Structure
 
