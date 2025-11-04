@@ -4,13 +4,17 @@ import org.mikrograd.diff.AutoDiffNode
 import org.mikrograd.diff.BackpropNode
 
 /**
+ * Platform-specific file writing declared here for multiplatform support.
+ */
+expect fun writeTextFile(filename: String, content: String)
+
+/**
  * Simple DOT graph representation for visualization
  */
 data class DotGraph(val content: String) {
     fun toFile(filename: String) {
-        // For now, just return the content - can be extended to write to file
-        println("DOT Graph content for $filename:")
-        println(content)
+        // Write DOT content to the specified file. The actual implementation is platform-specific.
+        writeTextFile(filename, content)
     }
 }
 
