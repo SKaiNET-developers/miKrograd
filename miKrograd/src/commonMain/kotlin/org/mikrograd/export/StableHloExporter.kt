@@ -19,26 +19,19 @@ object StableHloExporter {
         elementType: ElementType = ElementType.f64,
         paramsAsArgs: Boolean = true,
         functionName: String = "forward"
-    ): String = export(
-        outputs = outputs.map { it.stableId },
-        inputs = inputs.map { it.stableId },
-        elementType = elementType,
-        paramsAsArgs = paramsAsArgs,
-        functionName = functionName
-    )
-
-    /**
-     * Public API surface per task list.
-     */
-    fun export(
-        outputs: List<Long>,
-        inputs: List<Long>,
-        elementType: ElementType = ElementType.f64,
-        paramsAsArgs: Boolean = true,
-        functionName: String = "forward"
     ): String {
-        throw IllegalArgumentException("Id-only export requires a nodes universe. Use export(outputsNodes, inputNodes, ...) or export(allNodes, inputsIds, outputsIds, ...)")
+        // Build a universe from the reachable subgraph
+        val all = org.mikrograd.utils.topoOrder(outputs).toSet()
+        return export(
+            allNodes = all,
+            inputs = inputs.map { it.stableId },
+            outputs = outputs.map { it.stableId },
+            elementType = elementType,
+            paramsAsArgs = paramsAsArgs,
+            functionName = functionName
+        )
     }
+
 
     /**
      * Export using a universe of nodes (e.g., all nodes in a graph or reachable set), resolving ids.
