@@ -41,6 +41,10 @@ class BackpropNode(
             this.grad += out.grad
             other.grad += out.grad
         }
+        // metadata
+        out.role = NodeRole.INTERMEDIATE
+        // opKind derived from op string in super, but set explicitly
+        // (no direct setter on opKind; it's val set in constructor via fromOpString)
         return out
     }
 
@@ -107,7 +111,12 @@ class BackpropNode(
         return out
     }
 
-    override operator fun unaryMinus(): BackpropNode = this.times(BackpropNode(-1.0, _op = ""))
+    override operator fun unaryMinus(): BackpropNode {
+        val c = BackpropNode(-1.0, _op = "const")
+        c.constLiteral = -1.0
+        c.role = NodeRole.CONST
+        return this.times(c)
+    }
 
     operator fun minus(other: BackpropNode): BackpropNode = this + (-other)
 
@@ -119,11 +128,23 @@ class BackpropNode(
         }
     }
 
-    override operator fun plus(other: Int): BackpropNode = this + BackpropNode(other.toDouble(), _op = "+")
-    override operator fun plus(other: Double): BackpropNode = this + BackpropNode(other, _op = "+")
+    override operator fun plus(other: Int): BackpropNode {
+        val c = BackpropNode(other.toDouble(), _op = "const").apply { constLiteral = other.toDouble(); role = NodeRole.CONST }
+        return this + c
+    }
+    override operator fun plus(other: Double): BackpropNode {
+        val c = BackpropNode(other, _op = "const").apply { constLiteral = other; role = NodeRole.CONST }
+        return this + c
+    }
 
-    override operator fun div(other: Int): BackpropNode = this * BackpropNode(other.toDouble()).pow(-1.0)
-    override operator fun div(other: Double): BackpropNode = this * BackpropNode(other).pow(-1.0)
+    override operator fun div(other: Int): BackpropNode {
+        val c = BackpropNode(other.toDouble(), _op = "const").apply { constLiteral = other.toDouble(); role = NodeRole.CONST }
+        return this / c
+    }
+    override operator fun div(other: Double): BackpropNode {
+        val c = BackpropNode(other, _op = "const").apply { constLiteral = other; role = NodeRole.CONST }
+        return this / c
+    }
 
     operator fun div(other: BackpropNode): BackpropNode = this * other.pow(-1.0)
 

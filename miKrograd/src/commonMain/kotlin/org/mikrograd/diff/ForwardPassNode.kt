@@ -11,7 +11,15 @@ open class ForwardPassNode(
     override var data: Double,
     val _children: List<ForwardPassNode> = listOf(),
     private val _op: String = "",
-    override var label: String = ""
+    override var label: String = "",
+    // Metadata for StableHLO export
+    override val stableId: Long = nextStableId(),
+    override val opKind: OpKind = if (_op.isEmpty()) OpKind.INPUT else OpKind.fromOpString(_op),
+    override var role: NodeRole = if (_children.isEmpty() && _op.isEmpty()) NodeRole.PARAM else NodeRole.INTERMEDIATE,
+    override var elementType: ElementType = ElementType.f64,
+    override var shape: IntArray = intArrayOf(),
+    override var inputsIds: List<Long> = _children.map { it.stableId },
+    override var constLiteral: Double? = null
 ) : AutoDiffNode {
     val forwardChildren: List<ForwardPassNode>
         get() = _children
@@ -61,64 +69,113 @@ open class ForwardPassNode(
     }
 
     open operator fun plus(other: ForwardPassNode): ForwardPassNode {
-        // If the other value is a BackwardValue, let it handle the operation
-        // This ensures that operations between ForwardValue and BackwardValue return BackwardValue
         if (other is BackpropNode) {
             return other.plus(this)
         }
-        return ForwardPassNode(data + other.data, listOf(this, other), "+", label = "")
+        return ForwardPassNode(
+            data + other.data,
+            listOf(this, other),
+            "+",
+            label = "",
+            opKind = OpKind.ADD
+        )
     }
 
     open operator fun times(other: ForwardPassNode): ForwardPassNode {
-        // If the other value is a BackwardValue, let it handle the operation
         if (other is BackpropNode) {
             return other.times(this)
         }
-        return ForwardPassNode(data * other.data, listOf(this, other), "*", label = "")
+        return ForwardPassNode(
+            data * other.data,
+            listOf(this, other),
+            "*",
+            label = "",
+            opKind = OpKind.MUL
+        )
     }
 
     override infix fun pow(other: Double): AutoDiffNode {
-        return ForwardPassNode(data.pow(other), listOf(this), "^$other")
+        return ForwardPassNode(data.pow(other), listOf(this), "^$other", opKind = OpKind.POW)
     }
 
     override fun relu(): AutoDiffNode {
-        return ForwardPassNode(if (data < 0) 0.0 else data, listOf(this), "ReLU", label = "Relu(${this.label})")
+        return ForwardPassNode(if (data < 0) 0.0 else data, listOf(this), "ReLU", label = "Relu(${this.label})", opKind = OpKind.RELU)
     }
 
     override fun tanh(): AutoDiffNode {
         val t = (exp(2 * data) - 1) / (exp(2 * data) + 1)
-        return ForwardPassNode(t, listOf(this), "tanh", label = "tanh(${this.label})")
+        return ForwardPassNode(t, listOf(this), "tanh", label = "tanh(${this.label})", opKind = OpKind.TANH)
     }
 
     override fun sigmoid(): AutoDiffNode {
         return ForwardPassNode(1.0 / (1.0 + exp(-data)), listOf(this), "sigmoid", label = "sigmoid(${this.label})")
     }
 
-    override operator fun unaryMinus(): AutoDiffNode = this.times(ForwardPassNode(-1.0, _op = ""))
+    override operator fun unaryMinus(): AutoDiffNode = ForwardPassNode(-data, listOf(this), "neg", label = "-$label", opKind = OpKind.NEG)
 
     open operator fun minus(other: ForwardPassNode): AutoDiffNode {
-        // If the other value is a BackwardValue, let it handle the operation
         if (other is BackpropNode) {
             return other.unaryMinus().plus(this)
         }
-        return this + (-other)
+        return ForwardPassNode(
+            data - other.data,
+            listOf(this, other),
+            "-",
+            label = "",
+            opKind = OpKind.SUB
+        )
     }
 
-    override operator fun plus(other: Int): AutoDiffNode = this + ForwardPassNode(other.toDouble(), _op = "+")
-    override operator fun plus(other: Double): AutoDiffNode = this + ForwardPassNode(other, _op = "+")
+    override operator fun plus(other: Int): AutoDiffNode {
+        val c = ForwardPassNode(other.toDouble(), _op = "const")
+        c.constLiteral = other.toDouble()
+        c.role = NodeRole.CONST
+        return this + c
+    }
+    override operator fun plus(other: Double): AutoDiffNode {
+        val c = ForwardPassNode(other, _op = "const")
+        c.constLiteral = other
+        c.role = NodeRole.CONST
+        return this + c
+    }
 
-    override operator fun div(other: Int): AutoDiffNode = this * ForwardPassNode(other.toDouble()).pow(-1.0)
-    override operator fun div(other: Double): AutoDiffNode = this * ForwardPassNode(other).pow(-1.0)
+    override operator fun div(other: Int): AutoDiffNode {
+        val c = ForwardPassNode(other.toDouble(), _op = "const")
+        c.constLiteral = other.toDouble()
+        c.role = NodeRole.CONST
+        return this / c
+    }
+    override operator fun div(other: Double): AutoDiffNode {
+        val c = ForwardPassNode(other, _op = "const")
+        c.constLiteral = other
+        c.role = NodeRole.CONST
+        return this / c
+    }
     open operator fun div(other: ForwardPassNode): AutoDiffNode {
-        // If the other value is a BackwardValue, let it handle the operation
         if (other is BackpropNode) {
             return other.pow(-1.0).times(this)
         }
-        return this * other.pow(-1.0)
+        return ForwardPassNode(
+            data / other.data,
+            listOf(this, other),
+            "/",
+            label = "",
+            opKind = OpKind.DIV
+        )
     }
 
-    override operator fun times(other: Int): AutoDiffNode = this.times(ForwardPassNode(other.toDouble(), _op = "*"))
-    override operator fun times(other: Double): AutoDiffNode = this.times(ForwardPassNode(other, _op = "*"))
+    override operator fun times(other: Int): AutoDiffNode {
+        val c = ForwardPassNode(other.toDouble(), _op = "const")
+        c.constLiteral = other.toDouble()
+        c.role = NodeRole.CONST
+        return this.times(c)
+    }
+    override operator fun times(other: Double): AutoDiffNode {
+        val c = ForwardPassNode(other, _op = "const")
+        c.constLiteral = other
+        c.role = NodeRole.CONST
+        return this.times(c)
+    }
 
     override fun toString(): String = "ForwardNode(data=$data, op=$_op, label='$label')"
 

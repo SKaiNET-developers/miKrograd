@@ -1,6 +1,6 @@
 package org.mikrograd.samples
 
-import org.mikrograd.diff.MLP
+/*
 import org.mikrograd.diff.Value
 import kotlin.math.PI
 import kotlin.math.sin
@@ -49,5 +49,7 @@ fun main() {
     train(sine)
     println(sine.nsin(PI / 2))
 }
+
+ */
 
 
